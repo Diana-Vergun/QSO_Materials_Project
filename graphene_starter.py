@@ -25,10 +25,8 @@ CONVENTIONS (decide once as a team, then keep fixed everywhere)
 ---------------------------------------------------------------
 * Units: lengths in Angstrom, energies in eV, k in 1/Angstrom.
 * Sublattice ordering: index 0 = A, index 1 = B.
-* Bloch phase convention: choose either "atomic-position" gauge (phases use
-  actual atom positions) or "lattice-periodic" gauge (phases use only lattice
-  vectors). The two give different H(k) matrices with identical eigenvalues.
-  Pick one and write it down. This matters a lot once you build twisted bilayers.
+* Bloch phase convention: choosee "atomic-position" gauge (phases use
+  actual atom positions) and write it down. This matters a lot once you build twisted bilayers.
 * Hamiltonian is H(k), a 2x2 complex Hermitian matrix for monolayer graphene.
   Keep functions general enough to accept an N x N matrix later (bilayers).
 
