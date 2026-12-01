@@ -1,0 +1,532 @@
+"""
+graphene_starter.py
+===================
+Scaffold for a monolayer graphene tight-binding model (NumPy/SciPy/Matplotlib).
+
+PURPOSE
+-------
+This file is a STARTING POINT, not a solution. Every function below is a stub
+that raises NotImplementedError. Each stub has a docstring with:
+
+    GOAL        what the function must do
+    LEARN       concepts to understand BEFORE asking an AI to write it
+    HINTS       nudges on structure/conventions (not the answer)
+    VALIDATE    checks you can run to decide whether the code is correct
+
+WORKFLOW FOR EACH SECTION
+-------------------------
+1. Read the LEARN items and be able to explain the physics in your own words.
+2. Prompt an AI to implement the function. Paste the docstring so it knows the
+   conventions used in the rest of the file.
+3. Run the VALIDATE checks. Do not accept code that you cannot explain line by line.
+4. Record the conventions you chose (see "Conventions" below) in a shared doc.
+
+CONVENTIONS (decide once as a team, then keep fixed everywhere)
+---------------------------------------------------------------
+* Units: lengths in Angstrom, energies in eV, k in 1/Angstrom.
+* Sublattice ordering: index 0 = A, index 1 = B.
+* Bloch phase convention: choose either "atomic-position" gauge (phases use
+  actual atom positions) or "lattice-periodic" gauge (phases use only lattice
+  vectors). The two give different H(k) matrices with identical eigenvalues.
+  Pick one and write it down. This matters a lot once you build twisted bilayers.
+* Hamiltonian is H(k), a 2x2 complex Hermitian matrix for monolayer graphene.
+  Keep functions general enough to accept an N x N matrix later (bilayers).
+
+SUGGESTED SOURCES
+-----------------
+* Castro Neto et al., "The electronic properties of graphene", Rev. Mod. Phys. 81, 109 (2009).
+* Wallace, "The Band Theory of Graphite", Phys. Rev. 71, 622 (1947) (the original).
+* Any solid-state text's section on tight-binding / Bloch's theorem.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+# SciPy is not required for the monolayer, but is useful later
+# (sparse eigensolvers, spatial.Delaunay for tetrahedron/triangle methods, etc.)
+# from scipy import linalg, sparse, spatial
+
+
+# =============================================================================
+# SECTION 0: PARAMETERS
+# =============================================================================
+# Literature values; confirm them yourself against the sources above.
+# Different papers use slightly different numbers, so record which you use.
+
+A_LATTICE = 2.46     # graphene lattice constant [Angstrom]
+A_CC = A_LATTICE / np.sqrt(3)   # carbon-carbon distance [Angstrom], ~1.42
+T_HOP = 2.7          # nearest-neighbor hopping magnitude [eV]; papers use ~2.7-3.1
+                     # Question: what sign convention do you use for the hopping,
+                     # and does the sign change the band structure?
+T_PRIME = 0.0        # next-nearest-neighbor hopping [eV]; start at 0, add later
+HBAR_EV_S = 6.582119569e-16     # hbar in eV*s (for converting Fermi velocity)
+
+
+# =============================================================================
+# SECTION 1: REAL-SPACE LATTICE
+# =============================================================================
+def get_lattice_vectors(a: float = A_LATTICE) -> np.ndarray:
+    """
+    GOAL
+        Return the two primitive lattice vectors a1, a2 as a (2, 2) array
+        (each row is a vector, in Angstrom).
+
+    LEARN
+        - Honeycomb lattice = triangular Bravais lattice + 2-atom basis.
+        - Why graphene is NOT a Bravais lattice itself.
+        - Many valid choices of (a1, a2) exist (60 vs 120 degree angle).
+          The choice changes the labels of reciprocal vectors/high-symmetry points.
+
+    HINTS
+        - Pick a1 along x for simplicity.
+        - |a1| = |a2| = a.
+        - State your angle choice in a comment.
+
+    VALIDATE
+        - |a1| == |a2| == a
+        - Angle between them is 60 or 120 degrees
+        - Unit cell area should equal (sqrt(3)/2) * a**2 (~5.24 A^2)
+    """
+    raise NotImplementedError
+
+
+def get_basis_positions(a: float = A_LATTICE) -> np.ndarray:
+    """
+    GOAL
+        Return the positions of the A and B atoms inside the unit cell as a
+        (2, 2) array (row 0 = A, row 1 = B), in Angstrom.
+
+    LEARN
+        - What a "basis" is and why there are two carbon atoms per cell.
+        - Where A sits relative to B (the B atom lies at a specific fraction
+          along a1 + a2, depending on your angle choice).
+
+    HINTS
+        - Put A at the origin.
+        - Distance from A to its nearest B must equal A_CC.
+
+    VALIDATE
+        - |B - A| for the nearest-neighbor pair == A_CC
+        - Each A has exactly 3 nearest B neighbors (see next function)
+    """
+    raise NotImplementedError
+
+
+def get_nearest_neighbor_vectors(a: float = A_LATTICE) -> np.ndarray:
+    """
+    GOAL
+        Return the 3 vectors pointing from an A atom to its 3 nearest B
+        neighbors, shape (3, 2), in Angstrom.
+
+    LEARN
+        - Each A atom has 3 nearest neighbors, all on sublattice B, at 120 deg
+          to each other.
+        - These vectors (not the lattice vectors) go into the nearest-neighbor
+          hopping term of H(k).
+
+    HINTS
+        - Build them from your basis and lattice vectors (A->B in the same cell
+          plus A->B in neighboring cells), OR directly from A_CC and angles.
+          Do both and check they agree.
+        - Sum of the three vectors should be ~zero. Why?
+
+    VALIDATE
+        - All three have length A_CC
+        - They sum to zero
+        - Angles between them are 120 degrees
+    """
+    raise NotImplementedError
+
+
+def plot_real_space_lattice(n_cells: int = 4) -> None:
+    """
+    GOAL
+        Plot an n_cells x n_cells patch of the honeycomb lattice: A atoms in one
+        color, B atoms in another, bonds drawn between nearest neighbors, and
+        the unit cell outlined.
+
+    LEARN
+        - Visual sanity check: if the picture isn't a honeycomb, nothing
+          downstream can be trusted.
+
+    HINTS
+        - Use plt.gca().set_aspect("equal") or the lattice will look distorted.
+        - Reuse get_lattice_vectors / get_basis_positions / get_nearest_neighbor_vectors.
+
+    VALIDATE
+        - Hexagons (not squashed), every atom has 3 bonds (except edges)
+    """
+    raise NotImplementedError
+
+
+# =============================================================================
+# SECTION 2: RECIPROCAL LATTICE AND BRILLOUIN ZONE
+# =============================================================================
+def get_reciprocal_vectors(lattice_vectors: np.ndarray) -> np.ndarray:
+    """
+    GOAL
+        Return reciprocal lattice vectors b1, b2, shape (2, 2), in 1/Angstrom,
+        computed from the real-space lattice vectors.
+
+    LEARN
+        - Definition: a_i . b_j = 2*pi*delta_ij.
+        - Why electronic states are labeled by k within the first Brillouin zone.
+        - The reciprocal lattice of a hexagonal lattice is also hexagonal, but
+          rotated by 30 degrees relative to the real-space one.
+
+    HINTS
+        - Do it generally with matrix inversion rather than hard-coding formulas,
+          so it still works for rotated/twisted lattices later.
+        - Be careful with transposes. Check the defining relation numerically.
+
+    VALIDATE
+        - a_i . b_j == 2*pi*delta_ij (use np.allclose)
+        - |b1| == |b2| == 4*pi / (sqrt(3) * a)
+    """
+    raise NotImplementedError
+
+
+def get_high_symmetry_points(reciprocal_vectors: np.ndarray) -> dict[str, np.ndarray]:
+    """
+    GOAL
+        Return a dict with 2D k-points for 'Gamma', 'K', "K'", and 'M'
+        (in 1/Angstrom).
+
+    LEARN
+        - Γ = zone center; M = midpoint of a BZ edge; K and K' = BZ corners.
+        - There are six corners, but only two are inequivalent (K and K').
+          Why? (Hint: which corners differ by a reciprocal lattice vector?)
+        - The Dirac points live at K and K'.
+
+    HINTS
+        - Their coordinates depend on your lattice-vector orientation. Derive
+          them for your convention rather than copying from a paper using a
+          different orientation.
+        - |K| = 4*pi / (3a) measured from Gamma.
+
+    VALIDATE
+        - |K - Gamma| == 4*pi/(3a)
+        - |M - Gamma| == 2*pi/(sqrt(3)*a)
+        - K and K' are NOT related by a reciprocal lattice vector
+        - K and K' ARE related to each other by inversion (K' = -K)
+    """
+    raise NotImplementedError
+
+
+def plot_brillouin_zone(reciprocal_vectors: np.ndarray,
+                        points: dict[str, np.ndarray]) -> None:
+    """
+    GOAL
+        Draw the hexagonal first Brillouin zone, the reciprocal vectors, and
+        label the high-symmetry points.
+
+    LEARN
+        - The BZ is the Wigner-Seitz cell of the reciprocal lattice.
+
+    HINTS
+        - Option 1: hexagon vertices from the six K-type points.
+        - Option 2: scipy.spatial.Voronoi on a reciprocal lattice patch (more
+          general, and reusable when you build moire BZs).
+
+    VALIDATE
+        - Labeled points sit at the hexagon's center, corners, and edge midpoints.
+    """
+    raise NotImplementedError
+
+
+# =============================================================================
+# SECTION 3: TIGHT-BINDING HAMILTONIAN
+# =============================================================================
+def build_hamiltonian(k: np.ndarray,
+                      t: float = T_HOP,
+                      t_prime: float = T_PRIME) -> np.ndarray:
+    """
+    GOAL
+        Return the 2x2 Bloch Hamiltonian H(k) of graphene for one k-point
+        (k has shape (2,), in 1/Angstrom).
+
+    LEARN
+        - Tight-binding: electrons hop between neighboring carbon pz orbitals.
+        - Bloch's theorem: a hop to a neighbor at displacement delta picks up a
+          phase factor exp(i k . delta).
+        - Why H(k) is 2x2 (one orbital per sublattice) and why the diagonal
+          entries vanish when t' = 0.
+        - Why the off-diagonal entries are complex conjugates (Hermiticity).
+        - What changes when you add next-nearest-neighbor hopping t': it
+          connects same-sublattice atoms, so it enters the DIAGONAL.
+
+    HINTS
+        - Sum over the 3 nearest-neighbor vectors from Section 1.
+        - Fill H[0,1], then set H[1,0] from Hermiticity rather than re-deriving it.
+        - Next-nearest neighbors are the 6 vectors that are lattice vectors
+          of the form +-a1, +-a2, +-(a1-a2) (check for your angle choice).
+        - Write the function so that it could accept an array of k-points
+          (shape (N, 2)) and return (N, 2, 2). Vectorize with NumPy, no Python loops.
+
+    VALIDATE
+        - np.allclose(H, H.conj().T) for random k
+        - Eigenvalues are exactly 0 at K and K' when t' = 0
+        - Eigenvalues are +-3t at Gamma, and +-t at M (when t' = 0)
+        - H(k + G) has the same eigenvalues as H(k) for a reciprocal vector G
+          (the matrix itself may differ by a phase; why?)
+    """
+    raise NotImplementedError
+
+
+def check_hamiltonian(t: float = T_HOP) -> None:
+    """
+    GOAL
+        Run the VALIDATE checks from build_hamiltonian automatically and print
+        PASS/FAIL for each. Treat this as your unit-test suite; extend it
+        every time you find a bug.
+
+    HINTS
+        - Use assert np.allclose(...) or plain pytest functions.
+        - Test at least: Hermiticity, Gamma/K/M energies, periodicity, particle-hole
+          symmetry (spectrum symmetric about E = 0 when t' = 0), and that the
+          result is unchanged under 60-degree rotation of k.
+    """
+    raise NotImplementedError
+
+
+# =============================================================================
+# SECTION 4: BAND STRUCTURE ALONG A PATH
+# =============================================================================
+def make_k_path(points: dict[str, np.ndarray],
+                path_labels: list[str],
+                n_per_segment: int = 100) -> tuple[np.ndarray, np.ndarray, list[float]]:
+    """
+    GOAL
+        Build a k-path through high-symmetry points, e.g. ['Gamma','K','M','Gamma'].
+        Return:
+            k_points  (N, 2)  the k-points along the path
+            distances (N,)    cumulative distance along the path (x-axis for plots)
+            tick_positions    list of distances at which each label sits
+
+    LEARN
+        - Why band structures are plotted along Gamma-K-M-Gamma instead of over
+          the whole zone (symmetry makes it representative).
+
+    HINTS
+        - Avoid duplicating the shared endpoint of consecutive segments.
+        - The x-axis should be physical distance, not point index, so segments
+          of different length are drawn proportionally.
+
+    VALIDATE
+        - The path visits each labeled point exactly at the tick positions.
+    """
+    raise NotImplementedError
+
+
+def compute_bands(k_points: np.ndarray, **ham_kwargs) -> np.ndarray:
+    """
+    GOAL
+        Diagonalize H(k) at every k-point; return energies of shape (N, n_bands),
+        sorted in ascending order.
+
+    LEARN
+        - What eigenvalues of H(k) mean physically (band energies E_n(k)).
+        - Difference between np.linalg.eig, np.linalg.eigh, scipy.linalg.eigh.
+          Why eigh for Hermitian matrices? What does it guarantee about
+          ordering and reality of the eigenvalues?
+
+    HINTS
+        - np.linalg.eigh broadcasts over a stack of matrices (N, 2, 2), so no loop needed.
+        - Also consider returning eigenvectors as an option; you will need
+          them later (Berry curvature, wavefunctions, superconducting pairing).
+
+    VALIDATE
+        - Output is real, sorted along the band axis
+        - Compare against the analytical result for t'=0 (see Castro Neto et al.).
+          Code the analytic formula as a separate function and compare.
+    """
+    raise NotImplementedError
+
+
+def plot_band_structure(distances: np.ndarray,
+                        energies: np.ndarray,
+                        tick_positions: list[float],
+                        tick_labels: list[str]) -> None:
+    """
+    GOAL
+        Plot bands vs. path distance with labeled high-symmetry ticks, vertical
+        lines at those ticks, a dashed line at E = 0, and axis labels with units.
+
+    VALIDATE
+        - Bands touch at E=0 at K. Total bandwidth is 6t.
+        - Linear (cone-like) dispersion near K, not parabolic.
+    """
+    raise NotImplementedError
+
+
+def plot_band_surface_3d(n_grid: int = 100, **ham_kwargs) -> None:
+    """
+    GOAL
+        Plot both bands as 3D surfaces E(kx, ky) over a region of the BZ to
+        visualize the Dirac cones.
+
+    HINTS
+        - A rectangular k-grid covering the BZ is fine for visualization.
+        - Use mpl_toolkits.mplot3d, or contour plots of E(kx, ky) as a simpler alternative.
+        - Zoom in on a single K point to see a clean cone.
+
+    VALIDATE
+        - Six cones at the BZ corners (K, K' alternate), touching at E=0.
+    """
+    raise NotImplementedError
+
+
+# =============================================================================
+# SECTION 5: BRILLOUIN ZONE SAMPLING
+# =============================================================================
+def make_k_grid(reciprocal_vectors: np.ndarray, n1: int, n2: int,
+                shift: tuple[float, float] = (0.0, 0.0)) -> np.ndarray:
+    """
+    GOAL
+        Generate a uniform n1 x n2 grid of k-points covering one reciprocal-lattice
+        unit cell (Monkhorst-Pack style), returned as (n1*n2, 2) Cartesian k-points.
+
+    LEARN
+        - Why sampling in fractional coordinates (k = f1*b1 + f2*b2 with f in [0,1))
+          covers the BZ exactly once, even though the parallelogram isn't the
+          hexagon.
+        - Gamma-centered vs. shifted grids, and why a shift can avoid
+          sampling exactly on a Dirac point.
+
+    HINTS
+        - Use f = np.arange(n) / n (not linspace including 1, which duplicates points).
+
+    VALIDATE
+        - Number of points is n1*n2, no duplicates
+        - Mean of H eigenvalues over the grid is ~0 (particle-hole symmetry)
+    """
+    raise NotImplementedError
+
+
+# =============================================================================
+# SECTION 6: DENSITY OF STATES
+# =============================================================================
+def compute_dos(energies_grid: np.ndarray,
+                energy_axis: np.ndarray,
+                broadening: float = 0.05,
+                method: str = "gaussian") -> np.ndarray:
+    """
+    GOAL
+        Compute the density of states g(E) from band energies sampled on a uniform
+        k-grid (energies_grid shape (N_k, n_bands)) on the points energy_axis.
+        Normalize so that the integral of g(E) over all E equals the number of
+        bands (states per unit cell), or equals 1 per band; state which.
+
+    LEARN
+        - DOS = number of states per unit energy per unit cell.
+        - Why a histogram is noisy and why smearing (Gaussian/Lorentzian) helps.
+        - Trade-off: too much broadening hides van Hove singularities; too little
+          shows grid noise. How should broadening relate to k-grid density?
+        - Alternatives: tetrahedron / linear-triangle method (more accurate, harder).
+
+    HINTS
+        - Start with a histogram (np.histogram), then add Gaussian smearing.
+        - Gaussian smearing: sum over all k and bands of a Gaussian centered on E_nk.
+          Vectorize in chunks if memory becomes a problem for large grids.
+
+    VALIDATE
+        - Integral over energy ≈ number of bands (np.trapz)
+        - DOS is symmetric about E = 0 when t' = 0
+        - DOS -> 0 linearly at E = 0 (Dirac point)
+        - Peaks (van Hove singularities) at E = +-t
+        - Result converges as the k-grid is refined; make a convergence plot
+    """
+    raise NotImplementedError
+
+
+def plot_dos(energy_axis: np.ndarray, dos: np.ndarray) -> None:
+    """
+    GOAL
+        Plot DOS vs energy (energy on x or y; if on y, it matches the band plot
+        orientation so the two can be placed side by side with a shared axis).
+    """
+    raise NotImplementedError
+
+
+# =============================================================================
+# SECTION 7: LOW-ENERGY (DIRAC) PHYSICS
+# =============================================================================
+def fermi_velocity_numerical(t: float = T_HOP, a: float = A_LATTICE) -> float:
+    """
+    GOAL
+        Extract the Fermi velocity near K numerically from the band slope
+        (finite difference of E(k) at small |q| from K), returned in m/s.
+
+    LEARN
+        - Near K, E(q) ≈ ± hbar * v_F * |q|: a massless Dirac fermion.
+        - Unit conversion: eV*Angstrom / hbar -> m/s.
+
+    HINTS
+        - Sample several small q in different directions to check isotropy.
+        - Compare with the analytic result in terms of t and a (in the references).
+          You should land near 1e6 m/s.
+
+    VALIDATE
+        - Within ~1% of the analytic formula for small q
+        - Same value for any direction of q (isotropic near K)
+    """
+    raise NotImplementedError
+
+
+def dos_low_energy_check(energy_axis: np.ndarray, dos: np.ndarray) -> None:
+    """
+    GOAL
+        Fit the DOS at small |E| and compare against the analytic linear-in-|E|
+        form from the Dirac dispersion. Print the fitted vs. analytic slope.
+    """
+    raise NotImplementedError
+
+
+# =============================================================================
+# SECTION 8: PLANNING AHEAD FOR TWISTED/STACKED SYSTEMS (design exercises)
+# =============================================================================
+# These are not implementation tasks yet. Discuss as a team before extending.
+#
+#  1. Which functions above assume exactly 2 orbitals? Rewrite signatures so the
+#     Hamiltonian size is a parameter (bilayer AB: 4x4; twisted bilayer
+#     continuum model: hundreds of plane-wave states).
+#  2. In twisted bilayer graphene, the moire period is ~ a / (2 sin(theta/2)).
+#     What is it at 1.1 degrees? Why does that make real-space tight-binding
+#     expensive and why do papers use the Bistritzer-MacDonald continuum model?
+#  3. How would you add interlayer hopping to build_hamiltonian for AB-stacked
+#     bilayer graphene? What new parameters appear (gamma_1, etc.)?
+#  4. For superconductivity, what extra ingredients are needed beyond band
+#     structure? (Look up: Bogoliubov-de Gennes Hamiltonian, mean-field gap
+#     equation, flat bands and DOS at the Fermi level, Cooper pairing.)
+#  5. Which of your validation checks will still be valid for the bilayer?
+#     Which will break (e.g., particle-hole symmetry, bandwidth = 6t)?
+
+
+# =============================================================================
+# MAIN: SUGGESTED ORDER OF WORK
+# =============================================================================
+def main() -> None:
+    """
+    Fill this in as sections get completed. Suggested order:
+
+        1. Lattice            -> get_lattice_vectors, get_basis_positions,
+                                 get_nearest_neighbor_vectors, plot_real_space_lattice
+        2. Reciprocal space   -> get_reciprocal_vectors, get_high_symmetry_points,
+                                 plot_brillouin_zone
+        3. Hamiltonian        -> build_hamiltonian, check_hamiltonian
+        4. Bands              -> make_k_path, compute_bands, plot_band_structure,
+                                 plot_band_surface_3d
+        5. Sampling + DOS     -> make_k_grid, compute_dos, plot_dos
+        6. Dirac physics      -> fermi_velocity_numerical, dos_low_energy_check
+        7. Discussion         -> Section 8 design exercises
+
+    Sections 1-2 can be done in parallel with Section 6's reading.
+    Sections 4 and 5 can be split between sub-teams once Section 3 passes its checks.
+    """
+    raise NotImplementedError("Complete the sections above, then build main().")
+
+
+if __name__ == "__main__":
+    main()
