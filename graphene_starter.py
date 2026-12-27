@@ -152,7 +152,8 @@ def get_nearest_neighbor_vectors(a: float = A_CC) -> np.ndarray:
     return np.array([[0, a], [-np.sqrt(3) * a / 2, - a / 2], [np.sqrt(3) * a / 2, - a / 2]])
 
 
-def plot_real_space_lattice(n_cells: int = 4) -> None:
+def plot_real_space_lattice(ax: Axes,
+                            n_cells: int = 4) -> None:
     """
     GOAL
         Plot an n_cells x n_cells patch of the honeycomb lattice: A atoms in one
@@ -221,10 +222,10 @@ def plot_real_space_lattice(n_cells: int = 4) -> None:
     b_points = np.array(b_points)
 
     for x, y in a_points.reshape((-1, 2)):
-        plt.plot(x, y, "ro")
+        ax.plot(x, y, "ro")
 
     for x, y in b_points.reshape((-1, 2)):
-        plt.plot(x, y, "bo")
+        ax.plot(x, y, "bo")
 
     up_n, left_n, right_n = get_nearest_neighbor_vectors(A_CC)
 
@@ -235,36 +236,36 @@ def plot_real_space_lattice(n_cells: int = 4) -> None:
             if ind == 0:
                 left_neighbor = origin + left_n
                 right_neighbor = origin + right_n
-                plt.plot([origin[0], left_neighbor[0]], [origin[1], left_neighbor[1]], '-', marker=None, color="black")
-                plt.plot([origin[0], right_neighbor[0]], [origin[1], right_neighbor[1]], '-', marker=None, color="black")
+                ax.plot([origin[0], left_neighbor[0]], [origin[1], left_neighbor[1]], '-', marker=None, color="black")
+                ax.plot([origin[0], right_neighbor[0]], [origin[1], right_neighbor[1]], '-', marker=None, color="black")
             elif ind == len(a_points) - 1 or ind % 2 == 1:
                 if indx == 0:
                     up_neighbor = origin + up_n
                     right_neighbor = origin + right_n
-                    plt.plot([origin[0], up_neighbor[0]], [origin[1], up_neighbor[1]], '-', marker=None, color="black")
-                    plt.plot([origin[0], right_neighbor[0]], [origin[1], right_neighbor[1]], '-', marker=None, color="black")
+                    ax.plot([origin[0], up_neighbor[0]], [origin[1], up_neighbor[1]], '-', marker=None, color="black")
+                    ax.plot([origin[0], right_neighbor[0]], [origin[1], right_neighbor[1]], '-', marker=None, color="black")
                 elif indx == len(row) - 1:
                     up_neighbor = origin + up_n
                     left_neighbor = origin + left_n
-                    plt.plot([origin[0], up_neighbor[0]], [origin[1], up_neighbor[1]], '-', marker=None, color="black")
-                    plt.plot([origin[0], left_neighbor[0]], [origin[1], left_neighbor[1]], '-', marker=None, color="black")
+                    ax.plot([origin[0], up_neighbor[0]], [origin[1], up_neighbor[1]], '-', marker=None, color="black")
+                    ax.plot([origin[0], left_neighbor[0]], [origin[1], left_neighbor[1]], '-', marker=None, color="black")
                 else:
                     up_neighbor = origin + up_n
                     left_neighbor = origin + left_n
                     right_neighbor = origin + right_n
-                    plt.plot([origin[0], up_neighbor[0]], [origin[1], up_neighbor[1]], '-', marker=None, color="black")
-                    plt.plot([origin[0], left_neighbor[0]], [origin[1], left_neighbor[1]], '-', marker=None, color="black")
-                    plt.plot([origin[0], right_neighbor[0]], [origin[1], right_neighbor[1]], '-', marker=None, color="black")
+                    ax.plot([origin[0], up_neighbor[0]], [origin[1], up_neighbor[1]], '-', marker=None, color="black")
+                    ax.plot([origin[0], left_neighbor[0]], [origin[1], left_neighbor[1]], '-', marker=None, color="black")
+                    ax.plot([origin[0], right_neighbor[0]], [origin[1], right_neighbor[1]], '-', marker=None, color="black")
             else:
                     up_neighbor = origin + up_n
                     left_neighbor = origin + left_n
                     right_neighbor = origin + right_n
-                    plt.plot([origin[0], up_neighbor[0]], [origin[1], up_neighbor[1]], '-', marker=None, color="black")
-                    plt.plot([origin[0], left_neighbor[0]], [origin[1], left_neighbor[1]], '-', marker=None, color="black")
-                    plt.plot([origin[0], right_neighbor[0]], [origin[1], right_neighbor[1]], '-', marker=None, color="black")
+                    ax.plot([origin[0], up_neighbor[0]], [origin[1], up_neighbor[1]], '-', marker=None, color="black")
+                    ax.plot([origin[0], left_neighbor[0]], [origin[1], left_neighbor[1]], '-', marker=None, color="black")
+                    ax.plot([origin[0], right_neighbor[0]], [origin[1], right_neighbor[1]], '-', marker=None, color="black")
 
+    ax.set_title("Real Space Lattice")
     plt.gca().set_aspect("equal")
-    plt.show()
 
 # =============================================================================
 # SECTION 2: RECIPROCAL LATTICE AND BRILLOUIN ZONE
@@ -329,7 +330,8 @@ def get_high_symmetry_points(reciprocal_vectors: np.ndarray) -> dict[str, np.nda
             "K'": 2 * b1 / 3 + b2 / 3}
 
 
-def plot_brillouin_zone(reciprocal_vectors: np.ndarray,
+def plot_brillouin_zone(ax: Axes, 
+                        reciprocal_vectors: np.ndarray,
                         points: dict[str, np.ndarray]) -> None:
     """
     GOAL
@@ -347,8 +349,8 @@ def plot_brillouin_zone(reciprocal_vectors: np.ndarray,
     VALIDATE
         - Labeled points sit at the hexagon's center, corners, and edge midpoints.
     """
-    plt.plot([0, reciprocal_vectors[0][0]], [0, reciprocal_vectors[0][1]], "r-")
-    plt.plot([0, reciprocal_vectors[1][0]], [0, reciprocal_vectors[1][1]], "r-")
+    ax.plot([0, reciprocal_vectors[0][0]], [0, reciprocal_vectors[0][1]], "r-")
+    ax.plot([0, reciprocal_vectors[1][0]], [0, reciprocal_vectors[1][1]], "r-")
 
     angle = 2 * np.pi / 6
     rotation_matrix = np.array([[np.cos(angle), -np.sin(angle)],
@@ -374,28 +376,48 @@ def plot_brillouin_zone(reciprocal_vectors: np.ndarray,
     K_p_points = [K1_p, K2_p, K3_p]
 
     for M in M_points:
-        plt.plot(*M, "go")
+        ax.plot(*M, "go")
 
     for K in K_points:
-        plt.plot(*K, "ro")
+        ax.plot(*K, "ro")
 
     for K_p in K_p_points:
-        plt.plot(*K_p, "bo")
+        ax.plot(*K_p, "bo")
 
-    plt.plot([K1[0], K1_p[0]], [K1[1], K1_p[1]], '-', marker=None, color="black")
-    plt.plot([K1_p[0], K2[0]], [K1_p[1], K2[1]], '-', marker=None, color="black")
-    plt.plot([K2[0], K3_p[0]], [K2[1], K3_p[1]], '-', marker=None, color="black")
-    plt.plot([K3_p[0], K3[0]], [K3_p[1], K3[1]], '-', marker=None, color="black")
-    plt.plot([K3[0], K2_p[0]], [K3[1], K2_p[1]], '-', marker=None, color="black")
-    plt.plot([K2_p[0], K1[0]], [K2_p[1], K1[1]], '-', marker=None, color="black")
+    ax.plot([K1[0], K1_p[0]], [K1[1], K1_p[1]], '-', marker=None, color="black")
+    ax.plot([K1_p[0], K2[0]], [K1_p[1], K2[1]], '-', marker=None, color="black")
+    ax.plot([K2[0], K3_p[0]], [K2[1], K3_p[1]], '-', marker=None, color="black")
+    ax.plot([K3_p[0], K3[0]], [K3_p[1], K3[1]], '-', marker=None, color="black")
+    ax.plot([K3[0], K2_p[0]], [K3[1], K2_p[1]], '-', marker=None, color="black")
+    ax.plot([K2_p[0], K1[0]], [K2_p[1], K1[1]], '-', marker=None, color="black")
 
-    plt.annotate("b1", reciprocal_vectors[0], textcoords="offset points", xytext=(5, 5), ha="center")
-    plt.annotate("b2", reciprocal_vectors[1], textcoords="offset points", xytext=(5, 5), ha="center")
-    plt.annotate("M", M1, textcoords="offset points", xytext=(5, 5), ha="center")
-    plt.annotate("K", K1, textcoords="offset points", xytext=(5, 5), ha="center")
-    plt.annotate("K'", K1_p, textcoords="offset points", xytext=(5, 5), ha="center")
+    ax.annotate("b1", reciprocal_vectors[0], textcoords="offset points", xytext=(5, 5), ha="center")
+    ax.annotate("b2", reciprocal_vectors[1], textcoords="offset points", xytext=(5, 5), ha="center")
+    ax.annotate("M", M1, textcoords="offset points", xytext=(5, 5), ha="center")
+    ax.annotate("K", K1, textcoords="offset points", xytext=(5, 5), ha="center")
+    ax.annotate("K'", K1_p, textcoords="offset points", xytext=(5, 5), ha="center")
+
+    ax.set_title("Brillouin Zone")
     plt.gca().set_aspect("equal")
-    plt.show()
+
+def create_lattice_plots(title: str,
+                         n: int) -> None:
+    fig = plt.figure(figsize=(12, 5))
+    gs = fig.add_gridspec(3, 7)
+
+    reciprocal_vectors = get_reciprocal_vectors(get_lattice_vectors(A_LATTICE))
+    hsp = get_high_symmetry_points(reciprocal_vectors)
+
+    ax_real_space = fig.add_subplot(gs[:, :4])
+
+    plot_real_space_lattice(ax_real_space, n)
+
+    ax_brillouin_zone = fig.add_subplot(gs[:, 4:])
+
+    plot_brillouin_zone(ax_brillouin_zone, reciprocal_vectors, hsp)
+
+    plt.subplots_adjust(left=0.10, right=0.95, top=0.85, bottom=0.10)
+    plt.suptitle(title)
 
 # =============================================================================
 # SECTION 3: NEARLY-FREE ELECTRON HAMILTONIAN
@@ -738,6 +760,11 @@ def plot_band_structure(ax: Axes,
     ax.set_ylabel("Energy (eV)")
     ax.set_xticks(tick_positions, tick_labels)
 
+
+# def find_bands(H_builder: Callable[[np.ndarray, float, float], np.ndarray]) 
+
+# def NFE_find_fermi_level(H_builder: Callable[[np.ndarray, float, float], np.ndarray]) -> float:
+
 def plot_band_surface_3d(ax: Axes,
                          H_builder: Callable[[np.ndarray, float, float], np.ndarray]) -> None:
     b1, b2 = get_reciprocal_vectors(get_lattice_vectors(A_LATTICE))
@@ -751,9 +778,6 @@ def plot_band_surface_3d(ax: Axes,
 
     Z1 = Z[:, 0].reshape(X.shape)
     Z2 = Z[:, 1].reshape(X.shape)
-    # Z3 = Z[:, 2].reshape(X.shape)
-    # Z4 = Z[:, 3].reshape(X.shape)
-    # Z5 = Z[:, 4].reshape(X.shape)
 
     surf1 = ax.plot_surface(X, Y, Z1, cmap="plasma", edgecolor="none", alpha=0.6)
     surf2 = ax.plot_surface(X, Y, Z2, cmap="viridis", edgecolor="none", alpha=0.6)
@@ -815,8 +839,7 @@ def create_plots(title: str, H_builder: np.ndarray, high_symmetry_points_dict: d
 # =============================================================================
 # SECTION 6: BRILLOUIN ZONE SAMPLING
 # =============================================================================
-def make_k_grid(reciprocal_vectors: np.ndarray, n1: int, n2: int,
-                shift: tuple[float, float] = (0.0, 0.0)) -> np.ndarray:
+def make_k_grid(reciprocal_vectors: np.ndarray, n1: int, n2: int) -> np.ndarray:
     """
     GOAL
         Generate a uniform n1 x n2 grid of k-points covering one reciprocal-lattice
@@ -836,7 +859,16 @@ def make_k_grid(reciprocal_vectors: np.ndarray, n1: int, n2: int,
         - Number of points is n1*n2, no duplicates
         - Mean of H eigenvalues over the grid is ~0 (particle-hole symmetry)
     """
+    reciprocal_vecs = get_reciprocal_vectors(get_lattice_vectors(A_LATTICE))
+    hsp = get_high_symmetry_points(reciprocal_vecs)
+    gamma = hsp["Gamma"]
+
+    b1 = reciprocal_vecs[0]
+    b2 = reciprocal_vecs[1]
+
     raise NotImplementedError
+
+
 
 
 # =============================================================================
@@ -964,15 +996,22 @@ def main() -> None:
     hsp = get_high_symmetry_points(reciprocal_vecs)
 
     while True:
-        print("[0] - Nearly Free Electron Model")
-        print("[1] - Tight-Binding Model")
+        print("[0] - Real space + Reciprocal space")
+        print("[1] - Nearly Free Electron Model")
+        print("[2] - Tight-Binding Model")
 
         model_input = input("")
 
-        if model_input not in ("0", "1"):
+        if model_input not in ("0", "1", "2"):
             print("Invalid option")
         else:
             while model_input == "0":
+                n_input = int(input("How many n x n hexagons:\n"))
+
+                create_lattice_plots("Lattice Plots", n_input)
+
+                plt.show()
+            while model_input == "1":
                 print("[3] - Hamiltonian with 3 terms")
                 print("[7] - Hamiltonian with 7 terms")
 
