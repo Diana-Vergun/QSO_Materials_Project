@@ -568,7 +568,7 @@ def NFE_build_hamiltonian_3_terms(k: np.ndarray, b1: np.ndarray, b2: np.ndarray)
 # =============================================================================
 # SECTION 4: TIGHT-BINDING HAMILTONIAN
 # =============================================================================
-def build_hamiltonian(k: np.ndarray,
+def TB_build_hamiltonian(k: np.ndarray,
                       t: float = T_HOP,
                       t_prime: float = T_PRIME) -> np.ndarray:
     """
@@ -604,11 +604,16 @@ def build_hamiltonian(k: np.ndarray,
     H = np.empty(k.shape[:-1] + (2, 2), dtype=complex)
 
     three_nn = get_nearest_neighbor_vectors(A_CC)
-    diag = np.exp(complex(0, np.dot(k * three_nn[0]))) + np.exp(complex(0, np.dot(k * three_nn[1]))) + np.exp(complex(0, np.dot(k * three_nn[2])))
+
+    dot_one = k @ three_nn[0]
+    dot_two = k @ three_nn[1]
+    dot_three = k @ three_nn[2]
+
+    diag = np.exp(1j * dot_one) + np.exp(1j * dot_two) + np.exp(1j * dot_three)
     H[..., 1, 0] = diag
     H[..., 0, 1] = np.conj(diag)
 
-    raise H
+    return H
 
 
 def check_hamiltonian(t: float = T_HOP) -> None:
@@ -690,7 +695,7 @@ def make_k_path(points_dict: dict[str, np.ndarray],
 
     return (np.array(k_path), np.array(cum_dist), tick_pos)
 
-def compute_bands(k_points: np.ndarray, H_builder: Callable[[np.ndarray, float], float]) -> np.ndarray:
+def NFE_compute_bands(k_points: np.ndarray, H_builder: Callable[[np.ndarray, float], float]) -> np.ndarray:
     """
     GOAL
         Diagonalize H(k) at every k-point; return energies of shape (N, n_bands),
@@ -714,6 +719,34 @@ def compute_bands(k_points: np.ndarray, H_builder: Callable[[np.ndarray, float],
     """
     b1, b2 = get_reciprocal_vectors(get_lattice_vectors(A_LATTICE))
     H = H_builder(k_points, b1, b2)
+    
+    eigenvalues, eigenvectors = np.linalg.eigh(H)
+
+    return eigenvalues
+
+def TB_compute_bands(k_points: np.ndarray, H_builder: Callable[[np.ndarray, float], float]) -> np.ndarray:
+    """
+    GOAL
+        Diagonalize H(k) at every k-point; return energies of shape (N, n_bands),
+        sorted in ascending order.
+
+    LEARN
+        - What eigenvalues of H(k) mean physically (band energies E_n(k)).
+        - Difference between np.linalg.eig, np.linalg.eigh, scipy.linalg.eigh.
+          Why eigh for Hermitian matrices? What does it guarantee about
+          ordering and reality of the eigenvalues?
+
+    HINTS
+        - np.linalg.eigh broadcasts over a stack of matrices (N, 2, 2), so no loop needed.
+        - Also consider returning eigenvectors as an option; you will need
+          them later (Berry curvature, wavefunctions, superconducting pairing).
+
+    VALIDATE
+        - Output is real, sorted along the band axis
+        - Compare against the analytical result for t'=0 (see Castro Neto et al.).
+          Code the analytic formula as a separate function and compare.
+    """
+    H = H_builder(k_points, T_HOP, T_PRIME)
     
     eigenvalues, eigenvectors = np.linalg.eigh(H)
 
@@ -744,8 +777,8 @@ def plot_band_structure(ax: Axes,
 def plot_band_surface_3d(ax: Axes,
                          H_builder: Callable[[np.ndarray, float, float], np.ndarray]) -> None:
     b1, b2 = get_reciprocal_vectors(get_lattice_vectors(A_LATTICE))
-    x = np.linspace(-np.linalg.norm(b1), np.linalg.norm(b1), 100)
-    y = np.linspace(-np.linalg.norm(b1), np.linalg.norm(b1), 100)
+    x = np.linspace(-np.linalg.norm(b1), np.linalg.norm(b1), 500)
+    y = np.linspace(-np.linalg.norm(b1), np.linalg.norm(b1), 500)
     X, Y = np.meshgrid(x, y)
     k_points = np.column_stack([X.ravel(), Y.ravel()])
 
@@ -779,12 +812,12 @@ def plot_band_surface_3d(ax: Axes,
     ax.set_ylabel("K_y (1/A)")
     ax.set_zlabel("Energy (eV)")
 
-def create_plots(title: str, H_builder: np.ndarray, high_symmetry_points_dict: dict[str, np.ndarray], high_symmetry_points):
+def create_plots(title: str, compute_bands: Callable[[np.ndarray], np.ndarray], H_builder: np.ndarray, high_symmetry_points_dict: dict[str, np.ndarray], high_symmetry_points):
     fig = plt.figure(figsize=(12, 5))
     gs = fig.add_gridspec(3, 7)
 
     ax_2d = fig.add_subplot(gs[:, :4])
-    k_points, dist, tick_pos = make_k_path(high_symmetry_points_dict, high_symmetry_points, 100)
+    k_points, dist, tick_pos = make_k_path(high_symmetry_points_dict, high_symmetry_points, 500)
 
     energies = compute_bands(k_points, H_builder)
     plot_band_structure(ax_2d, dist, energies, tick_pos, high_symmetry_points)
@@ -952,37 +985,43 @@ def main() -> None:
     reciprocal_vecs = get_reciprocal_vectors(lattice_vecs)
     hsp = get_high_symmetry_points(reciprocal_vecs)
 
-    while True:
-        print("[0] - Real space + Reciprocal space")
-        print("[1] - Nearly Free Electron Model")
-        print("[2] - Tight-Binding Model")
+    print("[0] - Real space + Reciprocal space")
+    print("[1] - Nearly Free Electron Model")
+    print("[2] - Tight-Binding Model")
 
-        model_input = input("")
+    model_input = input("")
 
-        if model_input not in ("0", "1", "2"):
-            print("Invalid option")
-        else:
-            if model_input == "0":
-                n_input = int(input("How many n x n hexagons:\n"))
+    if model_input not in ("0", "1", "2"):
+        print("Invalid option")
+    else:
+        if model_input == "0":
+            n_input = int(input("How many n x n hexagons:\n"))
 
-                create_lattice_plots("Lattice Plots", n_input)
+            create_lattice_plots("Lattice Plots", n_input)
 
-                plt.show()
-            while model_input == "1":
-                print("[3] - Hamiltonian with 3 terms")
-                print("[7] - Hamiltonian with 7 terms")
+            plt.show()
+        if model_input == "1":
+            print("[3] - Hamiltonian with 3 terms")
+            print("[7] - Hamiltonian with 7 terms")
+
+            term_input = input("")
+
+            while term_input not in ("3", "7"):
+                print("Invalid option")
 
                 term_input = input("")
 
-                if term_input not in ("3", "7"):
-                    print("Invalid option")
-                else:
-                    if term_input == "3":
-                        create_plots("NFE Model with 3 terms", NFE_build_hamiltonian_3_terms, hsp, ["Gamma", "K", "M", "Gamma"])
-                    elif term_input == "7":
-                        create_plots("NFE Model with 7 terms", NFE_build_hamiltonian_7_terms, hsp, ["Gamma", "K", "M", "Gamma"])
-                        
-                plt.show()
+            if term_input == "3":
+                create_plots("NFE Model with 3 terms", NFE_compute_bands, NFE_build_hamiltonian_3_terms, hsp, ["Gamma", "K", "M", "Gamma"])
+            elif term_input == "7":
+                create_plots("NFE Model with 7 terms", NFE_compute_bands, NFE_build_hamiltonian_7_terms, hsp, ["Gamma", "K", "M", "Gamma"])
+                
+            plt.show()
+        if model_input == "2":
+            create_plots("Tight binding Model with 3 terms", TB_compute_bands, TB_build_hamiltonian, hsp, ["Gamma", "K", "M", "Gamma"])
+
+            plt.show()
+
 
                 
 
