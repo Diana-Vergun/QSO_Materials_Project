@@ -564,6 +564,7 @@ def NFE_build_hamiltonian_3_terms(k: np.ndarray, b1: np.ndarray, b2: np.ndarray)
     H[..., 2, 2] = get_kinetic_energy(k - b2)
 
     return H
+
 # =============================================================================
 # SECTION 4: TIGHT-BINDING HAMILTONIAN
 # =============================================================================
@@ -600,7 +601,14 @@ def build_hamiltonian(k: np.ndarray,
         - H(k + G) has the same eigenvalues as H(k) for a reciprocal vector G
           (the matrix itself may differ by a phase; why?)
     """
-    raise NotImplementedError
+    H = np.empty(k.shape[:-1] + (2, 2), dtype=complex)
+
+    three_nn = get_nearest_neighbor_vectors(A_CC)
+    diag = np.exp(complex(0, np.dot(k * three_nn[0]))) + np.exp(complex(0, np.dot(k * three_nn[1]))) + np.exp(complex(0, np.dot(k * three_nn[2])))
+    H[..., 1, 0] = diag
+    H[..., 0, 1] = np.conj(diag)
+
+    raise H
 
 
 def check_hamiltonian(t: float = T_HOP) -> None:
