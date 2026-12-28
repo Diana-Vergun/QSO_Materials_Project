@@ -711,33 +711,6 @@ def compute_bands(k_points: np.ndarray, H_builder: Callable[[np.ndarray, float],
 
     return eigenvalues
 
-# def compute_bands(k_points: np.ndarray) -> np.ndarray:
-#     """
-#     GOAL
-#         Diagonalize H(k) at every k-point; return energies of shape (N, n_bands),
-#         sorted in ascending order.
-
-#     LEARN
-#         - What eigenvalues of H(k) mean physically (band energies E_n(k)).
-#         - Difference between np.linalg.eig, np.linalg.eigh, scipy.linalg.eigh.
-#           Why eigh for Hermitian matrices? What does it guarantee about
-#           ordering and reality of the eigenvalues?
-
-#     HINTS
-#         - np.linalg.eigh broadcasts over a stack of matrices (N, 2, 2), so no loop needed.
-#         - Also consider returning eigenvectors as an option; you will need
-#           them later (Berry curvature, wavefunctions, superconducting pairing).
-
-#     VALIDATE
-#         - Output is real, sorted along the band axis
-#         - Compare against the analytical result for t'=0 (see Castro Neto et al.).
-#           Code the analytic formula as a separate function and compare.
-#     """
-
-
-#     raise NotImplementedError
-
-
 def plot_band_structure(ax: Axes,
                         distances: np.ndarray,
                         energies: np.ndarray,
@@ -759,11 +732,6 @@ def plot_band_structure(ax: Axes,
     ax.set_xlabel("Distance (1/Angstrom)")
     ax.set_ylabel("Energy (eV)")
     ax.set_xticks(tick_positions, tick_labels)
-
-
-# def find_bands(H_builder: Callable[[np.ndarray, float, float], np.ndarray]) 
-
-# def NFE_find_fermi_level(H_builder: Callable[[np.ndarray, float, float], np.ndarray]) -> float:
 
 def plot_band_surface_3d(ax: Axes,
                          H_builder: Callable[[np.ndarray, float, float], np.ndarray]) -> None:
@@ -802,22 +770,6 @@ def plot_band_surface_3d(ax: Axes,
     ax.set_xlabel("K_x (1/A)")
     ax.set_ylabel("K_y (1/A)")
     ax.set_zlabel("Energy (eV)")
-
-# def plot_band_surface_3d(n_grid: int = 100, **ham_kwargs) -> None:
-#     """
-#     GOAL
-#         Plot both bands as 3D surfaces E(kx, ky) over a region of the BZ to
-#         visualize the Dirac cones.
-
-#     HINTS
-#         - A rectangular k-grid covering the BZ is fine for visualization.
-#         - Use mpl_toolkits.mplot3d, or contour plots of E(kx, ky) as a simpler alternative.
-#         - Zoom in on a single K point to see a clean cone.
-
-#     VALIDATE
-#         - Six cones at the BZ corners (K, K' alternate), touching at E=0.
-#     """
-#     raise NotImplementedError
 
 def create_plots(title: str, H_builder: np.ndarray, high_symmetry_points_dict: dict[str, np.ndarray], high_symmetry_points):
     fig = plt.figure(figsize=(12, 5))
@@ -867,9 +819,6 @@ def make_k_grid(reciprocal_vectors: np.ndarray, n1: int, n2: int) -> np.ndarray:
     b2 = reciprocal_vecs[1]
 
     raise NotImplementedError
-
-
-
 
 # =============================================================================
 # SECTION 7: DENSITY OF STATES
@@ -1005,7 +954,7 @@ def main() -> None:
         if model_input not in ("0", "1", "2"):
             print("Invalid option")
         else:
-            while model_input == "0":
+            if model_input == "0":
                 n_input = int(input("How many n x n hexagons:\n"))
 
                 create_lattice_plots("Lattice Plots", n_input)
